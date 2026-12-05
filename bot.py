@@ -14,10 +14,8 @@ from telegram.ext import (
 logging.basicConfig(level=logging.INFO)
 TOKEN = os.environ.get("BOT_TOKEN")
 
-# Состояния для диалога добавления клиента
 NAME, PHONE, CAR, TIRES = range(4)
 
-# --- Инициализация базы данных ---
 async def init_db(app):
     async with aiosqlite.connect("shinomontazh.db") as db:
         await db.execute("""
@@ -31,7 +29,6 @@ async def init_db(app):
         """)
         await db.commit()
 
-# --- Главное меню ---
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     keyboard = [
         ["🔍 Найти клиента", "➕ Добавить клиента"],
@@ -43,33 +40,28 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         reply_markup=reply_markup,
     )
 
-# --- Добавление клиента ---
+# --- Добавление ---
 async def add_client_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text(
-        "Введи имя клиента (или напиши 'Камри Сергей', если имени нет):",
-        reply_markup=ReplyKeyboardRemove(),
-    )
+    await update.message.reply_text("Введи имя клиента:", reply_markup=ReplyKeyboardRemove())
     return NAME
 
 async def add_client_name(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data['name'] = update.message.text
-    await update.message.reply_text("Отлично. Теперь введи номер телефона:")
+    await update.message.reply_text("Теперь введи номер телефона:")
     return PHONE
 
 async def add_client_phone(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data['phone'] = update.message.text
-    await update.message.reply_text("Какой у него автомобиль? (Например: Камри, А123БВ):")
+    await update.message.reply_text("Какой автомобиль? (Марка, номер):")
     return CAR
 
 async def add_client_car(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data['car'] = update.message.text
-    await update.message.reply_text("Что по шинам? (Например: Зима 205/55 R16, сдал на хранение):")
+    await update.message.reply_text("Что по шинам? (Размер, сезон, хранение):")
     return TIRES
 
 async def add_client_tires(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data['tires'] = update.message.text
-    
-    # Сохраняем в базу
     try:
         async with aiosqlite.connect("shinomontazh.db") as db:
             await db.execute(
@@ -79,40 +71,45 @@ async def add_client_tires(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await db.commit()
         await update.message.reply_text(f"✅ Клиент {context.user_data['name']} добавлен!")
     except aiosqlite.IntegrityError:
-        await update.message.reply_text("⚠️ Клиент с таким номером телефона уже есть в базе.")
-        
+        await update.message.reply_text("⚠️ Клиент с таким телефоном уже есть в базе.")
+    
     await start(update, context)
     return ConversationHandler.END
 
 async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("Отменено.", reply_markup=ReplyKeyboardMarkup([["🔍 Найти клиента", "➕ Добавить клиента"], ["📋 Записи на сегодня", "🛞 Хранение шин"]], resize_keyboard=True))
+    await start(update, context)
     return ConversationHandler.END
 
-# --- Поиск клиента ---
+# --- Поиск (универсальный) ---
 async def find_client(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    phone = update.message.text
+    query = update.message.text
+    search_term = f"%{query}%"
     
     async with aiosqlite.connect("shinomontazh.db") as db:
-        async with db.execute("SELECT name, phone, car, tires FROM clients WHERE phone LIKE ?", (f"%{phone}%",)) as cursor:
-            row = await cursor.fetchone()
+        # Ищем по имени, телефону или машине
+        async with db.execute(
+            "SELECT name, phone, car, tires FROM clients WHERE name LIKE ? OR phone LIKE ? OR car LIKE ?", 
+            (search_term, search_term, search_term)
+        ) as cursor:
+            rows = await cursor.fetchall()
             
-    if row:
-        name, phone_db, car, tires = row
-        text = f"👤 **Имя:** {name}\n📞 **Телефон:** {phone_db}\n🚗 **Авто:** {car}\n🛞 **Шины:** {tires}"
-        await update.message.reply_text(text, parse_mode="Markdown")
+    if rows:
+        for row in rows:
+            name, phone_db, car, tires = row
+            text = f"👤 **Имя:** {name}\n📞 **Телефон:** {phone_db}\n🚗 **Авто:** {car}\n🛞 **Шины:** {tires}"
+            await update.message.reply_text(text, parse_mode="Markdown")
     else:
-        await update.message.reply_text("Клиент не найден. Проверь номер или добавь нового.")
+        await update.message.reply_text("❌ Ничего не найдено. Попробуй другое имя, номер или авто.")
     
     await start(update, context)
 
-async def help_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("Скоро добавим записи и хранение.")
+# --- Заглушки для кнопок ---
+async def not_ready(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text("🛠️ Эта функция еще в разработке. Скоро добавим!")
 
 def main():
-    # Создаем приложение и передаем функцию init_db в post_init
     app = Application.builder().token(TOKEN).post_init(init_db).build()
     
-    # Обработчик диалога добавления
     conv_handler = ConversationHandler(
         entry_points=[MessageHandler(filters.Regex("^➕ Добавить клиента$"), add_client_start)],
         states={
@@ -124,14 +121,18 @@ def main():
         fallbacks=[CommandHandler("cancel", cancel)],
     )
     
-    # Добавляем хэндлеры
     app.add_handler(CommandHandler("start", start))
-    app.add_handler(CommandHandler("help", help_cmd))
     app.add_handler(conv_handler)
     
-    # Перехватываем всё остальное (для поиска)
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND & ~filters.Regex("^🔍 Найти клиента$"), find_client))
-    app.add_handler(MessageHandler(filters.Regex("^🔍 Найти клиента$"), lambda u, c: u.message.reply_text("Просто отправь мне номер телефона клиента, и я его найду.")))
+    # Заглушки для двух кнопок
+    app.add_handler(MessageHandler(filters.Regex("^📋 Записи на сегодня$"), not_ready))
+    app.add_handler(MessageHandler(filters.Regex("^🛞 Хранение шин$"), not_ready))
+    
+    # Поиск по тексту (любой текст, кроме команд и кнопок)
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND & ~filters.Regex("^(🔍 Найти клиента|➕ Добавить клиента|📋 Записи на сегодня|🛞 Хранение шин)$"), find_client))
+    
+    # Подсказка для кнопки "Найти"
+    app.add_handler(MessageHandler(filters.Regex("^🔍 Найти клиента$"), lambda u, c: u.message.reply_text("Просто отправь мне любое слово (имя, телефон или авто), и я найду клиента.")))
 
     print("Бот запущен...")
     app.run_polling()
