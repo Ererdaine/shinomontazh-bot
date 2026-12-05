@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Вход — Шиномонтаж</title>
+<style>
+:root{--bg:#f5efe6;--card:#fffaf2;--line:#e6dccb;--text:#3b2f25;--mut:#8c7b69;--acc:#c2410c;--acc-h:#9a3412;--soft:#f0e6d6;--red:#b91c1c}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:20px}
+.box{width:100%;max-width:360px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:28px;box-shadow:0 4px 14px #7a5b3a1f;text-align:center}
+.logo{width:56px;height:56px;border-radius:50%;border:8px solid var(--acc);box-shadow:inset 0 0 0 6px var(--soft);background:var(--card);margin:0 auto 14px}
+h1{margin:0 0 4px;font-size:22px}
+p{margin:0 0 18px;color:var(--mut);font-size:13px}
+input{width:100%;background:#fff;border:1px solid var(--line);color:var(--text);border-radius:12px;padding:12px;font:inherit;outline:none;text-align:center}
+input:focus{border-color:var(--acc);box-shadow:0 0 0 3px #c2410c22}
+button{width:100%;margin-top:12px;cursor:pointer;border:0;border-radius:12px;padding:12px;font:inherit;font-weight:600;background:var(--acc);color:#fff}
+button:hover{background:var(--acc-h)}
+.err{color:var(--red);font-size:13px;margin-top:12px;min-height:18px}
+</style>
+</head>
+<body>
+<form class="box" method="post" action="/login">
+  <div class="logo"></div>
+  <h1>Шиномонтаж</h1>
+  <p>Введите пароль, чтобы открыть базу клиентов</p>
+  <input type="password" name="password" placeholder="Пароль" autofocus autocomplete="current-password" required>
+  <button>Войти</button>
+  <div class="err">{{ error }}</div>
+</form>
+</body>
+</html>
