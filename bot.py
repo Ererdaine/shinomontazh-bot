@@ -18,7 +18,7 @@ TOKEN = os.environ.get("BOT_TOKEN")
 NAME, PHONE, CAR, TIRES = range(4)
 
 # --- Инициализация базы данных ---
-async def init_db():
+async def init_db(app):
     async with aiosqlite.connect("shinomontazh.db") as db:
         await db.execute("""
             CREATE TABLE IF NOT EXISTS clients (
@@ -109,7 +109,8 @@ async def help_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("Скоро добавим записи и хранение.")
 
 def main():
-    app = Application.builder().token(TOKEN).build()
+    # Создаем приложение и передаем функцию init_db в post_init
+    app = Application.builder().token(TOKEN).post_init(init_db).build()
     
     # Обработчик диалога добавления
     conv_handler = ConversationHandler(
@@ -136,7 +137,4 @@ def main():
     app.run_polling()
 
 if __name__ == "__main__":
-    # Инициализируем базу при запуске
-    import asyncio
-    asyncio.run(init_db())
     main()
