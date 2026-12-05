@@ -1,14 +1,66 @@
 import asyncio
 import csv
+import hashlib
+import hmac
 import io
 import os
 import sqlite3
 import threading
+import time
 
-from flask import Flask, Response, jsonify, render_template, request
+from flask import Flask, Response, jsonify, redirect, render_template, request, session
 
 DB_PATH = os.environ.get("DB_PATH", "shinomontazh.db")
+APP_PASSWORD = os.environ.get("APP_PASSWORD", "")
 app = Flask(__name__)
+app.secret_key = os.environ.get("SECRET_KEY") or hashlib.sha256(
+    ("shinomontazh-session:" + APP_PASSWORD).encode()
+).hexdigest()
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=bool(os.environ.get("RAILWAY_ENVIRONMENT")),
+    PERMANENT_SESSION_LIFETIME=60 * 60 * 24 * 30,
+)
+
+
+@app.before_request
+def require_login():
+    if request.endpoint in ("login", "healthz"):
+        return None
+    if session.get("ok") is True:
+        return None
+    if request.path.startswith("/api/") or request.path == "/export.csv":
+        return jsonify(error="Требуется вход"), 401
+    return redirect("/login")
+
+
+@app.get("/healthz")
+def healthz():
+    return "ok"
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    error = ""
+    if request.method == "POST":
+        given = request.form.get("password", "")
+        if APP_PASSWORD and hmac.compare_digest(given.encode(), APP_PASSWORD.encode()):
+            session.clear()
+            session.permanent = True
+            session["ok"] = True
+            return redirect("/")
+        time.sleep(1)
+        error = "Неверный пароль"
+    if not APP_PASSWORD:
+        error = "Пароль не настроен на сервере (APP_PASSWORD)"
+    return render_template("login.html", error=error), (401 if error else 200)
+
+
+@app.post("/logout")
+def logout():
+    session.clear()
+    return redirect("/login")
 
 
 def db():
