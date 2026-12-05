@@ -14,6 +14,8 @@ header{display:flex;align-items:center;gap:14px;padding:28px 0 18px}
 h1{margin:0;font-size:24px;letter-spacing:-.01em}
 .sub{color:var(--mut);font-size:13px}
 .badge{margin-left:auto;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;color:var(--acc);font-weight:600;white-space:nowrap}
+.dl{color:var(--acc);text-decoration:none;font-weight:600;font-size:14px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px;white-space:nowrap}
+.dl:hover{border-color:var(--acc)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:var(--sh)}
 .card h2{margin:0 0 12px;font-size:16px}
 form.add{display:grid;grid-template-columns:1fr 1fr 1.2fr 1.4fr auto;gap:12px;align-items:end}
@@ -65,6 +67,7 @@ mark{background:#fcd9a8;color:inherit;border-radius:3px}
   <div class="logo"></div>
   <div><h1>Шиномонтаж</h1><div class="sub">База клиентов, автомобилей и шин</div></div>
   <div class="badge" id="total">0 клиентов</div>
+  <a class="dl" href="/export.csv" download>Скачать список</a>
 </header>
 
 <section class="card">
