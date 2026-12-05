@@ -22,6 +22,10 @@ def init_db():
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT, phone TEXT UNIQUE, car TEXT, tires TEXT)"""
         )
+        cols = [r["name"] for r in c.execute("PRAGMA table_info(clients)")]
+        if "created_at" not in cols:
+            c.execute("ALTER TABLE clients ADD COLUMN created_at TEXT")
+            c.execute("UPDATE clients SET created_at = datetime('now') WHERE created_at IS NULL")
 
 
 def clean(data):
@@ -55,7 +59,7 @@ def add_client():
     try:
         with db() as c:
             c.execute(
-                "INSERT INTO clients (name, phone, car, tires) VALUES (:name,:phone,:car,:tires)", d
+                "INSERT INTO clients (name, phone, car, tires, created_at) VALUES (:name,:phone,:car,:tires,datetime('now'))", d
             )
     except sqlite3.IntegrityError:
         return jsonify(error="Клиент с таким телефоном уже есть"), 409
