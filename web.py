@@ -28,10 +28,12 @@ def init_db():
         if "created_at" not in cols:
             c.execute("ALTER TABLE clients ADD COLUMN created_at TEXT")
             c.execute("UPDATE clients SET created_at = datetime('now') WHERE created_at IS NULL")
+        if "notes" not in cols:
+            c.execute("ALTER TABLE clients ADD COLUMN notes TEXT")
 
 
 def clean(data):
-    return {k: (data.get(k) or "").strip() for k in ("name", "phone", "car", "tires")}
+    return {k: (data.get(k) or "").strip() for k in ("name", "phone", "car", "tires", "notes")}
 
 
 @app.get("/")
@@ -45,9 +47,9 @@ def list_clients():
     with db() as c:
         rows = c.execute(
             """SELECT * FROM clients
-               WHERE name LIKE ? OR phone LIKE ? OR car LIKE ? OR tires LIKE ?
+               WHERE name LIKE ? OR phone LIKE ? OR car LIKE ? OR tires LIKE ? OR notes LIKE ?
                ORDER BY id DESC""",
-            (q, q, q, q),
+            (q, q, q, q, q),
         ).fetchall()
         total = c.execute("SELECT COUNT(*) FROM clients").fetchone()[0]
     return jsonify(total=total, clients=[dict(r) for r in rows])
@@ -57,11 +59,11 @@ def list_clients():
 def export_csv():
     with db() as c:
         rows = c.execute(
-            "SELECT id, name, phone, car, tires, created_at FROM clients ORDER BY id"
+            "SELECT id, name, phone, car, tires, notes, created_at FROM clients ORDER BY id"
         ).fetchall()
     out = io.StringIO()
     w = csv.writer(out)
-    w.writerow(["id", "name", "phone", "car", "tires", "created_at_utc"])
+    w.writerow(["id", "name", "phone", "car", "tires", "notes", "created_at_utc"])
     w.writerows([tuple(r) for r in rows])
     # BOM so Excel opens Cyrillic correctly
     return Response(
@@ -79,7 +81,7 @@ def add_client():
     try:
         with db() as c:
             c.execute(
-                "INSERT INTO clients (name, phone, car, tires, created_at) VALUES (:name,:phone,:car,:tires,datetime('now'))", d
+                "INSERT INTO clients (name, phone, car, tires, notes, created_at) VALUES (:name,:phone,:car,:tires,:notes,datetime('now'))", d
             )
     except sqlite3.IntegrityError:
         return jsonify(error="Клиент с таким телефоном уже есть"), 409
@@ -94,7 +96,7 @@ def edit_client(cid):
     try:
         with db() as c:
             c.execute(
-                "UPDATE clients SET name=:name, phone=:phone, car=:car, tires=:tires WHERE id=:id",
+                "UPDATE clients SET name=:name, phone=:phone, car=:car, tires=:tires, notes=:notes WHERE id=:id",
                 {**d, "id": cid},
             )
     except sqlite3.IntegrityError:
