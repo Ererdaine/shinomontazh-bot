@@ -13,11 +13,12 @@ from telegram.ext import (
 
 logging.basicConfig(level=logging.INFO)
 TOKEN = os.environ.get("BOT_TOKEN")
+DB_PATH = os.environ.get("DB_PATH", "shinomontazh.db")
 
 NAME, PHONE, CAR, TIRES = range(4)
 
 async def init_db(app):
-    async with aiosqlite.connect("shinomontazh.db") as db:
+    async with aiosqlite.connect(DB_PATH) as db:
         await db.execute("""
             CREATE TABLE IF NOT EXISTS clients (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -63,7 +64,7 @@ async def add_client_car(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def add_client_tires(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data['tires'] = update.message.text
     try:
-        async with aiosqlite.connect("shinomontazh.db") as db:
+        async with aiosqlite.connect(DB_PATH) as db:
             await db.execute(
                 "INSERT INTO clients (name, phone, car, tires) VALUES (?, ?, ?, ?)",
                 (context.user_data['name'], context.user_data['phone'], context.user_data['car'], context.user_data['tires'])
@@ -85,7 +86,7 @@ async def find_client(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.message.text
     search_term = f"%{query}%"
     
-    async with aiosqlite.connect("shinomontazh.db") as db:
+    async with aiosqlite.connect(DB_PATH) as db:
         # Ищем по имени, телефону или машине
         async with db.execute(
             "SELECT name, phone, car, tires FROM clients WHERE name LIKE ? OR phone LIKE ? OR car LIKE ?", 
@@ -107,7 +108,7 @@ async def find_client(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def not_ready(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("🛠️ Эта функция еще в разработке. Скоро добавим!")
 
-def main():
+def main(threaded=False):
     app = Application.builder().token(TOKEN).post_init(init_db).build()
     
     conv_handler = ConversationHandler(
@@ -135,7 +136,7 @@ def main():
     app.add_handler(MessageHandler(filters.Regex("^🔍 Найти клиента$"), lambda u, c: u.message.reply_text("Просто отправь мне любое слово (имя, телефон или авто), и я найду клиента.")))
 
     print("Бот запущен...")
-    app.run_polling()
+    app.run_polling(stop_signals=None) if threaded else app.run_polling()
 
 if __name__ == "__main__":
     main()
