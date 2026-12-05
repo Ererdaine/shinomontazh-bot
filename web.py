@@ -1,9 +1,11 @@
 import asyncio
+import csv
+import io
 import os
 import sqlite3
 import threading
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, Response, jsonify, render_template, request
 
 DB_PATH = os.environ.get("DB_PATH", "shinomontazh.db")
 app = Flask(__name__)
@@ -49,6 +51,24 @@ def list_clients():
         ).fetchall()
         total = c.execute("SELECT COUNT(*) FROM clients").fetchone()[0]
     return jsonify(total=total, clients=[dict(r) for r in rows])
+
+
+@app.get("/export.csv")
+def export_csv():
+    with db() as c:
+        rows = c.execute(
+            "SELECT id, name, phone, car, tires, created_at FROM clients ORDER BY id"
+        ).fetchall()
+    out = io.StringIO()
+    w = csv.writer(out)
+    w.writerow(["id", "name", "phone", "car", "tires", "created_at_utc"])
+    w.writerows([tuple(r) for r in rows])
+    # BOM so Excel opens Cyrillic correctly
+    return Response(
+        "\ufeff" + out.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=clients.csv"},
+    )
 
 
 @app.post("/api/clients")
