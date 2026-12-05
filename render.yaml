@@ -3,7 +3,7 @@ services:
     name: shinomontazh-bot
     runtime: python
     buildCommand: pip install -r requirements.txt
-    startCommand: python bot.py
+    startCommand: python web.py
     envVars:
       - key: BOT_TOKEN
         sync: false
