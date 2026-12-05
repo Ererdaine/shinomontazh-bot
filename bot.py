@@ -28,6 +28,11 @@ async def init_db(app):
                 tires TEXT
             )
         """)
+        async with db.execute("PRAGMA table_info(clients)") as cur:
+            cols = [r[1] for r in await cur.fetchall()]
+        if "created_at" not in cols:
+            await db.execute("ALTER TABLE clients ADD COLUMN created_at TEXT")
+            await db.execute("UPDATE clients SET created_at = datetime('now') WHERE created_at IS NULL")
         await db.commit()
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -66,7 +71,7 @@ async def add_client_tires(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         async with aiosqlite.connect(DB_PATH) as db:
             await db.execute(
-                "INSERT INTO clients (name, phone, car, tires) VALUES (?, ?, ?, ?)",
+                "INSERT INTO clients (name, phone, car, tires, created_at) VALUES (?, ?, ?, ?, datetime('now'))",
                 (context.user_data['name'], context.user_data['phone'], context.user_data['car'], context.user_data['tires'])
             )
             await db.commit()
@@ -89,15 +94,15 @@ async def find_client(update: Update, context: ContextTypes.DEFAULT_TYPE):
     async with aiosqlite.connect(DB_PATH) as db:
         # Ищем по имени, телефону или машине
         async with db.execute(
-            "SELECT name, phone, car, tires FROM clients WHERE name LIKE ? OR phone LIKE ? OR car LIKE ?", 
+            "SELECT name, phone, car, tires, created_at FROM clients WHERE name LIKE ? OR phone LIKE ? OR car LIKE ?", 
             (search_term, search_term, search_term)
         ) as cursor:
             rows = await cursor.fetchall()
             
     if rows:
         for row in rows:
-            name, phone_db, car, tires = row
-            text = f"👤 **Имя:** {name}\n📞 **Телефон:** {phone_db}\n🚗 **Авто:** {car}\n🛞 **Шины:** {tires}"
+            name, phone_db, car, tires, created = row
+            text = f"👤 **Имя:** {name}\n📞 **Телефон:** {phone_db}\n🚗 **Авто:** {car}\n🛞 **Шины:** {tires}\n📅 **Добавлен:** {created}"
             await update.message.reply_text(text, parse_mode="Markdown")
     else:
         await update.message.reply_text("❌ Ничего не найдено. Попробуй другое имя, номер или авто.")

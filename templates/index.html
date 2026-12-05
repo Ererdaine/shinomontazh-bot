@@ -74,13 +74,14 @@ let editing=null,items=[],timer;
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function hl(s){const q=$('#q').value.trim();s=esc(s);if(!q)return s;
   const re=new RegExp(esc(q).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi');return s.replace(re,m=>'<mark>'+m+'</mark>')}
+function fmt(s){if(!s)return '—';const d=new Date(s.replace(' ','T')+'Z');return d.toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}
 function plural(n){const a=n%10,b=n%100;return n+(b>10&&b<15?' клиентов':a==1?' клиент':a>1&&a<5?' клиента':' клиентов')}
 async function load(){
   const r=await fetch('/api/clients?q='+encodeURIComponent($('#q').value));const d=await r.json();
   items=d.clients;$('#total').textContent=plural(d.total);
   list.innerHTML=items.length?items.map(c=>`<div class="item"><div>
     <div class="name">${hl(c.name)} &nbsp;<span class="phone">${hl(c.phone)}</span></div>
-    <div class="meta"><span>&#128663; <b>${hl(c.car)||'—'}</b></span><span>&#128734; <b>${hl(c.tires)||'—'}</b></span></div></div>
+    <div class="meta"><span>&#128663; <b>${hl(c.car)||'—'}</b></span><span>&#128734; <b>${hl(c.tires)||'—'}</b></span><span>&#128197; <b>${fmt(c.created_at)}</b></span></div></div>
     <div class="actions"><button class="ghost" onclick="edit(${c.id})">Изменить</button><button class="ghost del" onclick="del(${c.id})">Удалить</button></div></div>`).join('')
    :'<div class="empty">Ничего не найдено</div>'}
 function say(t,c){msg.textContent=t;msg.className='msg '+c}
